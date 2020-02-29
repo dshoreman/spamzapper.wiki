@@ -13,6 +13,7 @@ SELECT * FROM phpbb3_users WHERE user_id = $user_id
 if ($user->user_avatar && $user->user_avatar_type == AVATAR_UPLOAD) {
   avatar_delete('user', $user);
 }
+```
 * Update or remove posts by user
   * Update sets user's ID to `ANONYMOUS` (`1`) on existing posts
 * Cleanup
