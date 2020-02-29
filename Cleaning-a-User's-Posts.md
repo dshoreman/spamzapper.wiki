@@ -5,35 +5,50 @@ As part of the removal process, a user's posts are either removed or retained. I
 
 * Use `delete_posts` function from `includes/functions_admin.php`
 
+```php
+$post_counts = [];
+
+foreach (qGetTopics() as $topic) {
+  $post_counts[$topic->topic_id] = $topic->total_posts;
+}
+
+if (sizeof($post_counts)) {
+  $del_topics = [];
+
+  for (qGetTopicReplies() as $t) {
+    if (max($t['topic_replies'], $t['topic_replies_real']) + 1 == $post_counts[$t['topic_id']]) {
+      $del_topics[] = $t['topic_id'];
+    }
+  }
+
+  if (sizeof($del_topics)) {
+    qDeleteTopics()
+  }
+}
+
+delete_posts('poster_id', $user_id);
+```
+
+### Queries
+
+#### Get Topics
 ```sql
 SELECT topic_id, COUNT(post_id) AS total_posts
   FROM phpbb3_posts
  WHERE poster_id = $user_id
 GROUP BY topic_id
 ```
-```php
-$topics = [];
-foreach ($rows as $topic) {
-  $topics[$topic->topic_id] = $topic->total_posts;
-}
 
-if (sizeof($topics)) {
-  SELECT topic_id, topic_replies, topic_replies_real FROM phpbb3_topics
-   WHERE topic_id IN ($topics)
+#### Get Topic Replies
+```sql
+SELECT topic_id, topic_replies, topic_replies_real
+  FROM phpbb3_topics
+ WHERE topic_id IN ($topics)
+```
 
-  $del_topics = [];
-  for ($results as $row) {
-    if (max($row['topic_replies'], $row['topic_replies_real']) + 1 == $topics[$row['topic_id']]) {
-      $del_topics[] = $row['topic_id'];
-    }
-  }
-
-  if (sizeof($del_topics)) {
-    DELETE FROM phpbb3_topics WHERE topic_id IN ($del_topics)
-  }
-}
-
-delete_posts('poster_id', $user_id);
+#### Delete Topics
+```sql
+DELETE FROM phpbb3_topics WHERE topic_id IN ($del_topics)
 ```
 
 
