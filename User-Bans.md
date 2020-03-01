@@ -97,8 +97,8 @@ function user_ban($mode, $ban, $ban_len, $ban_len_other, $ban_exclude, $ban_reas
 	// Whitelist founders
 	$founders = $founder_names = [];
 	if (!$ban_exclude) {
-		$found = select('user_id, user_email, username_clean')->from('phpbb3_users')
-				->where('user_type = '.USER_FOUNDER);
+		$found = select('user_id, user_email, username_clean')
+				 ->from('phpbb3_users')->where('user_type = '.USER_FOUNDER);
 
 		foreach ($found as $founder) {
 			$founders[$founder->user_id] = $founder->user_email;
@@ -107,5 +107,44 @@ function user_ban($mode, $ban, $ban_len, $ban_len_other, $ban_exclude, $ban_reas
 	}
 
 	$bans = [];
+
+	switch ($mode) {
+		case 'user':
+			// Banning by username does not support wildcards
+			$type = 'ban_userid';
+
+			// Prevent banning self
+			$usernames = [];
+			foreach ($banlist as $username) {
+				$username = trim($username);
+				if ($username != '' && !in_array($username, $founder_names)) {
+					$usernames[] = $username;
+				}
+			}
+
+			if (!count($usernames)) throw new NoUserException();
+
+			$whitelist = array_merge(array_keys($founders), [$user_id]);
+
+			$ban_users = select('user_id')->from('phpbb3_users')
+						->whereIn('username_clean', $usernames)
+						->whereNotIn('user_id', $whitelist);
+
+			if (!$ban_users) {
+				throw new NoUserException();
+			}
+
+			foreach ($ban_users as $bu) {
+				$bans[] = (int) $bu->user_id;
+			}
+
+			break;
+		case 'ip':
+
+			break;
+		case 'email':
+
+			break;
+	}
 }
 ```
