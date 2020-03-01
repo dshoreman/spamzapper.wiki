@@ -58,3 +58,54 @@ $ban = (object) [
   'trig' => $ban_triggered_by,
 ];
 ```
+
+
+## Banning a User
+
+```php
+/**
+* Add a ban or ban exclusion to the banlist. Bans either a user, an IP or an email address
+*
+* @param string $mode Type of ban. One of the following: user, ip, email
+* @param mixed $ban Banned entity. Either string or array with usernames, ips or email addresses
+* @param int $ban_len Ban length in minutes
+* @param string $ban_len_other Ban length as a date (YYYY-MM-DD)
+* @param boolean $ban_exclude Exclude these entities from banning?
+* @param string $ban_reason String describing the reason for this ban
+* @return boolean
+*/
+function user_ban($mode, $ban, $ban_len, $ban_len_other, $ban_exclude, $ban_reason, $ban_give_reason = '')
+{
+	delete('ban_end < '.time().' AND ban_end != 0')->from('phpbb3_banlist');
+
+	$banlist = is_array($ban) ? $ban : array_unique(explode("\n", $ban));
+	$banlist_log = implode(', ', $banlist);
+
+	if ($ban_len) {
+		if ($ban_len != -1 || !$ban_len_other) {
+			$ban_end = max($current_time, $current_time + $ban_len * 60);
+		} else if (isDateYYYY-MM-DDFormat($ban_other) {
+			$ban_other = explode('-', $ban_len_other);
+			$ban_end = max($current_time, gmmktime(0, 0, 0, (int) $ban_other[1], (int) $ban_other[2], (int) $ban_other[0]));
+		} else {
+			throw new InvalidBanLengthException();
+		}
+	} else {
+		$ban_end = 0;
+	}
+
+	// Whitelist founders
+	$founders = $founder_names = [];
+	if (!$ban_exclude) {
+		$found = select('user_id, user_email, username_clean')->from('phpbb3_users')
+				->where('user_type = '.USER_FOUNDER);
+
+		foreach ($found as $founder) {
+			$founders[$founder->user_id] = $founder->user_email;
+			$founder_names[$founder->user_id] = $founder->username_clean;
+		}
+	}
+
+	$bans = [];
+}
+```
