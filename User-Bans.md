@@ -140,11 +140,144 @@ function user_ban($mode, $ban, $ban_len, $ban_len_other, $ban_exclude, $ban_reas
 
 			break;
 		case 'ip':
+			$type = 'ban_ip';
 
 			break;
 		case 'email':
+			$type = 'ban_email';
+
+			if (count($banlist) == 0) throw new NoEmailsDefinedException();
+
+			foreach ($banlist as $email) {
+				$email = trim($email);
+				if (!preg_match('#^.*?@*|(([a-z0-9\-]+\.)+([a-z]{2,3}))$#i', $email)) continue;
+				if (strlen($email) > 100) continue;
+
+				if (!in_array(email, $founders)) {
+					$bans[] = $email;
+				}
+			}
 
 			break;
+		default:
+			throw new NoModeException();
+	}
+
+	// Check current bans to prevent duplicates
+	$current_bans = select($type)->from('phpbb3_banlist')
+					->where($type, '!=', $type == 'ban_userid' ? 0 : '')
+					->where('ban_exclude', (int) $ban_exclude);
+
+	if ($current_bans) {
+		$cbans = [];
+
+		foreach ($current_bans as $cb) {
+			switch ($mode) {
+				case 'user': $cbans[] = $cb->ban_userid; break;
+				case 'ip': $cbans[] = $cb->>ban_ip; break;
+				case 'email': $cbans[] = $cb->ban_email; break;
+			}
+		}
+
+		$bans = array_unique(array_diff($bans, $cbans));
+		unset($cbans);
+	}
+
+	if (!count($bans)) {
+		return false;
+	}
+
+	$realbans = [];
+
+	foreach ($bans as $cur) {
+		$realbans[] = [
+			$type => $cur,
+			'ban_start' => (int) $current_time,
+			'ban_end' => (int) $ban_end,
+			'ban_exclude' => (int) $ban_exclude,
+			'ban_reason' => (string) $ban_reason,
+			'ban_give_reason' => (string) $ban_give_reason,
+		];
+	}
+
+	insert($realbans)->into('phpbb3_banlist');
+
+	if (!$ban_exclude) {
+		if ($mode == 'user') {
+			whereIn('session_user_id', $bans);
+		} elseif ($mode == 'ip') 
+			whereIn('session_ip', $bans);
+		} elseif ($mode == 'email') {
+			$bans_sql = [];
+		
+			foreach ($bans as $cur) {
+				$bans_sql[] = (string) str_replace('*', '%', $cur);
+			}
+		
+			$sql_in = [];
+			$results = select('user_id')->from('phpbb3_users')
+					->whereIn('user_email', $f);
+		
+			if ($results) {
+				foreach ($results as $row) {
+					$sql_in[] = $row['user_id'];
+				}
+				
+				$sql_where = whereIn('session_user_id', $sql_in);
+			}
+		}
+
+		if ($sql_where) {
+			delete($sql_where)->from('phpbb3_sessions');
+			
+			if ($mode == 'user') {
+				from('phpbbe_sessions_keys')
+					->delete(in_array('*', $bans) ? '' : whereIn('user_id', $bans);
+			}
+		}
+	}
+	
+	// Update log
+	$log_entry = $ban_exclude ? 'LOG_BAN_EXCLUDE_' : 'LOG_BAN_';
+
+	// Add to mod+admin logs
+	add_log('admin', $log_entry . strtoupper($mode), $ban_reason, $ban_list_log);
+	add_log('mod', 0, 0, $log_entry . strtoupper($mode), $ban_reason, $ban_list_log);
+
+	return true;
+}
+```
+
+
+## Removing a Ban
+
+```php
+function user_unban($mode, $ban)
+{
+	delete('ban_end != 0 AND ban_end < NOW()')->from('phpbb3_banlist');
+
+	$ban = is_array($ban) ? $ban : [$ban];
+	$unban = array_map('intval', $ban);
+
+	if (count($unban)) {
+		$q = $mode == 'user'
+		? select('u.username AS unban_info')
+			->from('phpbb3_users u, phpbb3_banlist b')
+			->whereIn('b.ban_id', $unban)
+			->where('u.user_id = b.ban_userid')
+		: select(($mode == 'email' ? 'ban_email' : 'ban_ip') . ' AS unban_info')
+			->from('phpbb3_banlist')
+			->whereIn('ban_id', $unban);
+		
+		$unban_list = [];
+		foreach ($results as $row) {
+			$unban_list[] = $row['unban_info'];
+		}
+
+		delete(whereIn('ban_id', $unban_list))->from('phpbb3_banlist');
+
+		add_log('admin', 'LOG_UNBAN_' . strtoupper($mode), implode(', ', $unban_list));
+		add_log('mod', 0, 0, 'LOG_UNBAN_' . strtoupper($mode), implode(', ', $unban_list));
 	}
 }
 ```
