@@ -1,5 +1,19 @@
 ## Checking Ban Status
 
+### By Email
+
+```php
+function isEmailDomainBanned($domain)
+{
+	$bans = Banlist::where('ban_email', '*@' . $domain)
+			->where('(ban_end = 0 OR ban_end > NOW())');
+
+	return count($bans) > 0;
+}
+```
+
+### By Any
+
 ```php
 // funcdef: check_ban($user_id = false, $user_ips = false, $user_email = false, $return = false)
 $bans = select(['ban_ip', 'ban_userid', 'ban_email', 'ban_exclude', 'ban_give_reason', 'ban_end'])->from('phpbb3_banlist');
